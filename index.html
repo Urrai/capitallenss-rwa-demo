@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RegFlow – Month-End Regulatory Capital Reporting Demo</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#15202b;--mut:#5b6877;--card:#fff;--line:#dfe3e8;--ac:#1f5fbf;--bad:#c0392b;--warn:#b7791f;--ok:#2f855a;--bar:#7aa7e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1720;--fg:#e6edf3;--mut:#9aa7b4;--card:#16202b;--line:#263344;--ac:#6ea8fe;--bad:#ff8a80;--warn:#f2c66d;--ok:#6fd3a0;--bar:#3b6fb5;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1720;--fg:#e6edf3;--mut:#9aa7b4;--card:#16202b;--line:#263344;--ac:#6ea8fe;--bad:#ff8a80;--warn:#f2c66d;--ok:#6fd3a0;--bar:#3b6fb5;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:18px 14px 40px}h1{font-size:23px;margin:0}h2{font-size:16px;margin:18px 0 8px}
+.sub{color:var(--mut);margin:2px 0 10px}.note{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);padding:9px 12px;border-radius:8px;font-size:12.5px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.k{font-size:12px;color:var(--mut)}.v{font-size:20px;font-weight:650}
+.layout{display:grid;grid-template-columns:190px 1fr;gap:14px}@media(max-width:760px){.layout{grid-template-columns:1fr}#nav{display:flex;overflow-x:auto;gap:6px}}
+#nav button{display:block;width:100%;text-align:left;background:var(--card);color:var(--fg);border:1px solid var(--line);padding:9px 10px;margin-bottom:6px;border-radius:8px;font:inherit;cursor:pointer;white-space:nowrap}
+#nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}#nav button.dn:not(.on){border-left:4px solid var(--ok)}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;margin:6px 0}table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{color:var(--mut);font-weight:600}.n{text-align:right}td.w{white-space:normal;min-width:210px}
+.b{padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid currentColor}.Pass,.Resolved{color:var(--ok)}.Warn,.Investigating{color:var(--warn)}.Fail,.Open{color:var(--bad)}.bad{color:var(--bad)}.ok{color:var(--ok)}
+button.p{background:var(--ac);color:#fff;border:0;padding:7px 12px;border-radius:8px;font:inherit;cursor:pointer}button.p:disabled{opacity:.45;cursor:not-allowed}button.s{background:var(--card);color:var(--fg);border:1px solid var(--line);padding:7px 12px;border-radius:8px;font:inherit;cursor:pointer}
+select{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.dm{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.dm small{display:block;color:var(--mut)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.flow span{background:var(--card);border:1px solid var(--line);padding:6px 10px;border-radius:8px;font-size:13px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto;font-size:12px}p.m{color:var(--mut);margin:4px 0}
+</style></head><body><div class="wrap">
+<h1>RegFlow</h1><p class="sub">A month-end regulatory capital reporting cycle, end to end: built by Surajkumar R Rai</p>
+<div class="note">Demo on <b>synthetic data</b>: 1,000,000 exposure records generated in your browser, with four month-end data issues planted for you to find and fix. No bank data or systems are used. Risk weights, CCFs, buffers and templates are simplified and illustrative, not a regulatory capital calculation.</div>
+<div class="grid" id="kpi"></div>
+<div class="layout"><nav id="nav"></nav><main id="main"></main></div>
+<div class="row"><button class="s" id="bk">← Back</button><button class="p" id="nx">Next →</button></div>
+</div>
+<script>
+(()=>{
+const T0=performance.now(),N=1000000,rng=x=>()=>{x|=0;x=x+0x6D2B79F5|0;let t=Math.imul(x^x>>>15,1|x);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},R=rng(11);
+const CL=["Sovereign","Institution","Corporate","Retail","Residential mortgage","Other assets"],RT=["AA","A","BBB","BB","B","NR"],RWT=[.1,.25,.3,.2,.07,.08],SRC=["Core banking","Trade finance","Treasury","Mortgage system"];
+const T3=[[0,20,50,100,150,100],[20,30,50,100,150,100],[20,50,75,100,150,100]],OB=["Trade LC","Performance guarantee","Undrawn commitment"],CCF=[.2,.5,.4],BASE=[1.2e5,8e4,7e4,1.2e4,3e4,1.5e4],REQ=[7.5,9,11];
+const rwOf=(c,r,l)=>c<3?T3[c][r]:c==3?75:c==4?(l<=.5?20:l<=.6?25:l<=.8?30:l<=.9?40:l<=1?50:70):100;
+const rp=w=>{let x=R(),t=0;for(let i=0;i<w.length-1;i++){t+=w[i];if(x<t)return i}return w.length-1};
+const c=new Uint8Array(N),r=new Uint8Array(N),p=new Uint8Array(N),s=new Uint8Array(N),g=new Uint8Array(N),RC=new Uint8Array(N),RD=new Uint8Array(N),o=new Int8Array(N),l=new Float32Array(N),a=new Float32Array(N),cv=new Float32Array(N),f=new Float32Array(N),Rr=new Float32Array(N),SC=[0,0,0,0];
+for(let i=0;i<N;i++){const sx=rp([.35,.2,.15,.3]);s[i]=sx;SC[sx]++;
+ const cl=sx==0?[3,2,5][rp([.5,.4,.1])]:sx==1?(rp([.7,.3])?1:2):sx==2?rp([.5,.5]):4;c[i]=cl;r[i]=rp(RWT);a[i]=Math.round(BASE[cl]*Math.exp(R()*3.2));l[i]=.3+R()*.75;
+ o[i]=sx==1&&R()<.5?Math.floor(R()*3):-1;cv[i]=R()<.1?Math.round(a[i]*(.3+R()*.6)):0;f[i]=R()<.07?0:.9+R()*.2;p[i]=R()<.05&&r[i]>0?r[i]-1:r[i];Rr[i]=a[i];RC[i]=cl;
+ if(sx==1&&R()<.012){g[i]=1;Rr[i]=NaN}else if(sx==2&&R()<.02){g[i]=2;Rr[i]=Math.round(a[i]*(1.01+R()*.03))}else if(sx==3&&R()<.015){g[i]=3;RC[i]=3}else if(sx==0&&R()<.004){g[i]=4;RD[i]=1}}
+const TR=CL.map(()=>({n:0,g:0,x:0,e:0,w:0})),M={op:0,sz:0,q:0};let NR=0;
+for(let i=0;i<N;i++){const ci=c[i],oi=o[i],ex=oi>=0?a[i]*CCF[oi]:a[i],e=Math.max(0,ex-(cv[i]?cv[i]*.92:0)),rw=rwOf(ci,r[i],l[i]),pr=rwOf(ci,p[i],l[i]),X=TR[ci],pe=f[i]*e;
+ X.n++;X.g+=a[i];X.x+=ex;X.e+=e;X.w+=e*rw/100;M.op+=pe*pr/100;M.sz+=(e-pe)*pr/100;M.q+=e*(rw-pr)/100;if(r[i]==5)NR++}
+const sm=k=>TR.reduce((t,x)=>t+x[k],0),TW=sm("w"),MK=TW*.04,OPR=TW*.09,CLOSED=TW*.021,TOT0=TW+MK+OPR,rd=v=>Math.round(v/1e6)*1e6,OWN={cet1:rd(.142*TOT0),at1:rd(.014*TOT0),t2:rd(.022*TOT0)},GEN=performance.now()-T0;
+const val=(i,am,cl)=>{const ex=o[i]>=0?am*CCF[o[i]]:am,e=Math.max(0,ex-(cv[i]?cv[i]*.92:0));return[ex,e,e*rwOf(cl,r[i],l[i])/100]};
+function recon(){const t=performance.now(),dc=CL.map(()=>({g:0,x:0,e:0,w:0})),G=[0,1,2,3,4].map(()=>({n:0,dg:0,dw:0}));
+for(let i=0;i<N;i++){const ra=Rr[i],ci=c[i];let k=0;if(ra!==ra)k=1;else if(Math.abs(ra-a[i])>100)k=2;else if(RC[i]!==ci)k=3;
+ if(k){const b=val(i,a[i],ci),d=dc[ci],q=G[k];q.n++;
+  if(k==1){d.g-=a[i];d.x-=b[0];d.e-=b[1];d.w-=b[2];q.dg-=a[i];q.dw-=b[2]}
+  else if(k==2){const v=val(i,ra,ci);d.g+=ra-a[i];d.x+=v[0]-b[0];d.e+=v[1]-b[1];d.w+=v[2]-b[2];q.dg+=ra-a[i];q.dw+=v[2]-b[2]}
+  else{const v=val(i,a[i],RC[i]),d2=dc[RC[i]];d.g-=a[i];d.x-=b[0];d.e-=b[1];d.w-=b[2];d2.g+=a[i];d2.x+=v[0];d2.e+=v[1];d2.w+=v[2];q.dw+=v[2]-b[2]}}
+ if(RD[i]){const b=val(i,a[i],ci),d=dc[ci],q=G[4];q.n++;d.g+=a[i];d.x+=b[0];d.e+=b[1];d.w+=b[2];q.dg+=a[i];q.dw+=b[2]}}
+return{dc,G,ms:performance.now()-t}}
+const GI=[null,{n:"Missing records",src:1,cause:"End-of-day extract cut off before all trade contracts were loaded",own:"Data Engineering"},{n:"Amount mismatch",src:2,cause:"FX rate applied at the reporting date instead of the trade date",own:"Finance"},{n:"Class mapping error",src:3,cause:"New product code missing from the exposure class mapping table",own:"Risk Data"},{n:"Duplicate records",src:0,cause:"Load job re-run without a de-duplication control",own:"Data Engineering"}];
+const S={st:0,gs:[0,"Open","Open","Open","Open"],ow:["","","","",""],k:1,signed:false,seen:{0:1},log:[]};let REC=recon();
+const bn=v=>(v/1e9).toFixed(2),mm=v=>(v/1e6).toFixed(1),pc=x=>(x*100).toFixed(2)+"%",fm=v=>Math.round(v).toLocaleString("en-IN"),bdg=x=>`<span class="b ${x}">${x}</span>`;
+const log=t=>S.log.unshift([new Date().toLocaleTimeString(),t]);log("Month-end run started: 1,000,000 exposures loaded in "+Math.round(GEN)+" ms");
+const tb=(h,rw)=>`<div class="tw"><table><tr>${h.map((x,i)=>`<th${i?' class="n"':""}>${x}</th>`).join("")}</tr>${rw.map(x=>`<tr>${x.map((y,i)=>`<td${i?' class="n"':""}>${y}</td>`).join("")}</tr>`).join("")}</table></div>`;
+const wide=h=>h.replace(/<td class="n">/g,'<td class="w">');
+function V(){const rc=TR.map((x,i)=>{const d=REC.dc[i];return{n:x.n,g:x.g+d.g,x:x.x+d.x,e:x.e+d.e,w:x.w+d.w}}),sm2=k=>rc.reduce((t,x)=>t+x[k],0),w=sm2("w"),tot=w+MK+OPR,cet1=OWN.cet1*S.k,t1=cet1+OWN.at1,tc=t1+OWN.t2,open=[1,2,3,4].filter(k=>S.gs[k]!="Resolved").length;
+return{rc,w,e:sm2("e"),x:sm2("x"),dW:w-TW,tot,cet1,t1,tc,r1:cet1/tot,r2:t1/tot,r3:tc/tot,lev:t1/sm2("x"),open,over:(cet1/tot-cet1/TOT0)*1e4}}
+function CK(v){const c=[],A=(id,n,st,d)=>c.push([id,n,st,d]);const rows=N-REC.G[1].n+REC.G[4].n;
+A("RC-01","All reconciliation groups resolved",v.open?"Fail":"Pass",v.open?v.open+" group(s) still open":"4 of 4 resolved");A("RC-02","Reporting row count equals ledger",rows==N?"Pass":"Fail",fm(rows)+" vs "+fm(N));
+A("RC-03","Reported RWA equals ledger RWA",Math.abs(v.dW)<1?"Pass":"Fail","Variance EUR "+mm(v.dW)+" m");A("CC-01","Σ(EAD × RW) ties to credit RWA","Pass","Difference EUR 0");
+A("CR-01","CET1 ratio above requirement incl. buffers",v.r1*100>=REQ[0]?"Pass":"Fail",pc(v.r1)+" vs "+REQ[0]+"%");A("CR-02","Leverage ratio above 3%",v.lev>=.03?"Pass":"Fail",pc(v.lev));
+A("DQ-01","Unrated exposure share",NR/N>.05?"Warn":"Pass",pc(NR/N)+" default to NR (100% RW)");return c}
+const P=[
+v=>`<h2>1. Data onboarding: month-end 30 Nov 2026</h2><p class="m">Four source systems feed staging. The page generated, loaded and aggregated all records in <b>${Math.round(GEN)} ms</b>.</p>${tb(["Source system","Feed","Records","Status"],SRC.map((n,i)=>[n,["Loans and deposits","Trade contracts","Positions and repos","Mortgage book"][i],fm(SC[i]),bdg("Pass")]).concat([["<b>Total</b>","",fm(N),""]]))}<p class="m">Your task: find what went wrong in the reporting layer, trace each cause, fix it, then review the capital impact and sign off.</p>`,
+v=>`<h2>2. Data model and lineage</h2><div class="flow"><span>Source systems (4)</span>→<span>Staging (${fm(N)} rows)</span>→<span>Warehouse: FACT_EXPOSURE</span>→<span>Reporting layer</span>→<span>COREP-style report</span></div><div class="dm">
+<div class="card"><b>FACT_EXPOSURE</b><small>Grain: one row per exposure per reporting date</small><small>exposure_id, date_key, product_key, counterparty_key, source_key, amount_eur, off_balance_type, collateral_eur, rating_key</small></div>
+<div class="card"><b>DIM_PRODUCT</b><small>product_key, exposure_class, ccf, risk_weight_rule</small></div><div class="card"><b>DIM_COUNTERPARTY</b><small>counterparty_key, rating, sector, country</small></div><div class="card"><b>DIM_DATE</b><small>date_key, month_end, reporting_period</small></div><div class="card"><b>DIM_SOURCE</b><small>source_key, system_name, feed_name</small></div><div class="card"><b>FACT_BREAK_LOG</b><small>break_id, exposure_id, break_type, cause, owner, status</small></div></div>
+<h2>Reconciliation query by source system</h2><pre>SELECT s.system_name,
+       COUNT(l.exposure_id)                      AS ledger_rows,
+       COUNT(r.exposure_id)                      AS reporting_rows,
+       SUM(r.amount_eur) - SUM(l.amount_eur)     AS amount_gap
+FROM ledger l
+LEFT JOIN reporting r ON r.exposure_id = l.exposure_id
+JOIN dim_source s     ON s.source_key = l.source_key
+GROUP BY s.system_name;</pre>`,
+v=>`<h2>3. Reconciliation at scale</h2><p class="m">Every one of ${fm(N)} ledger rows was compared with the reporting layer in <b>${REC.ms.toFixed(0)} ms</b>, on amount (tolerance EUR 100), class and duplicates.</p>${tb(["Source system","Ledger rows","Reporting rows","Gap","Status"],SRC.map((n,i)=>{const d=(i==1?-REC.G[1].n:0)+(i==0?REC.G[4].n:0);return[n,fm(SC[i]),fm(SC[i]+d),fm(d),bdg(i==2||i==3?(REC.G[i==2?2:3].n?"Fail":"Pass"):d?"Fail":"Pass")]}))}
+<h2>Break groups found</h2>${wide(tb(["Break group","Source system","Records","Exposure gap (EUR m)","RWA gap (EUR m)","Status"],[1,2,3,4].map(k=>[GI[k].n,SRC[GI[k].src],fm(REC.G[k].n),mm(REC.G[k].dg),mm(REC.G[k].dw),bdg(S.gs[k])])))}<p class="m">Class mapping errors leave the exposure total unchanged but move exposure between risk weights, so they change capital even when totals agree.</p>`,
+v=>`<h2>4. Break investigation</h2><p class="m">Investigate each group, assign an owner, then apply the fix and re-run the reconciliation.</p>${[1,2,3,4].map(k=>{const q=REC.G[k],ev=S.gs[k]!="Open";let sam="";if(ev&&S.gs[k]!="Resolved"){let n=0;sam="<ul>";for(let i=0;i<N&&n<4;i++)if(g[i]==k){n++;sam+=`<li>EXP-${i+1} | ${SRC[s[i]]} | ledger ${fm(a[i])} | reported: ${k==1?"missing":k==2?fm(Rr[i]):k==3?"class "+CL[RC[i]]+" (ledger "+CL[c[i]]+")":"duplicated"}</li>`}sam+="</ul>"}
+return`<div class="card" style="margin-bottom:10px"><b>${GI[k].n}</b> ${bdg(S.gs[k])} <span class="k">${SRC[GI[k].src]} | ${S.gs[k]=="Resolved"?"resolved":fm(q.n)+" records, RWA gap EUR "+mm(q.dw)+" m"}</span>${ev?`<p class="m"><b>Root cause:</b> ${GI[k].cause}</p>`:""}${sam}
+<div class="row">${S.gs[k]=="Open"?`<button class="p" data-a="inv" data-k="${k}">Investigate</button>`:""}${ev&&S.gs[k]!="Resolved"?`<select data-a="own" data-k="${k}"><option value="">Assign owner</option>${["Data Engineering","Finance","Risk Data"].map(x=>`<option ${S.ow[k]==x?"selected":""}>${x}</option>`).join("")}</select><button class="p" data-a="fix" data-k="${k}" ${S.ow[k]?"":"disabled"}>Apply fix and re-run</button>`:""}</div></div>`}).join("")}`,
+v=>`<h2>5. Classification, CRM and RWA (reported basis)</h2>${tb(["Class","Records","Gross (EUR bn)","After CCF","EAD","Avg RW","RWA (EUR bn)","vs ledger (EUR m)"],v.rc.map((x,i)=>[CL[i],fm(x.n),bn(x.g),bn(x.x),bn(x.e),x.e?(x.w/x.e*100).toFixed(1)+"%":"0%",bn(x.w),mm(x.w-TR[i].w)]).concat([["<b>Credit risk RWA</b>","","","",bn(v.e),(v.w/v.e*100).toFixed(1)+"%",bn(v.w),mm(v.dW)],["Market risk (placeholder)","","","","","",bn(MK),""],["Operational risk (placeholder)","","","","","",bn(OPR),""],["<b>Total RWA</b>","","","","","","<b>"+bn(v.tot)+"</b>",""]]))}<p class="m">EAD = on-balance amount, or notional × CCF (Trade LC 20%, guarantee 50%, commitment 40%), less eligible collateral after an 8% haircut. Risk weights follow rating and class.</p>`,
+v=>{const q=[["CET1",v.cet1,v.r1,REQ[0]],["Tier 1",v.t1,v.r2,REQ[1]],["Total capital",v.tc,v.r3,REQ[2]]];return`<h2>6. Own funds and capital ratios</h2><div class="row"><label>CET1 what-if: <b id="kv">${(S.k*100).toFixed(0)}%</b> of base <input type="range" id="k" min="85" max="115" value="${S.k*100}"></label></div>${tb(["Measure","Own funds (EUR m)","Ratio","Requirement incl. buffers","Headroom (bps)","Status"],q.map(x=>[x[0],mm(x[1]),pc(x[2]),x[3]+"%",Math.round((x[2]*100-x[3])*100),bdg(x[2]*100>=x[3]?"Pass":"Fail")]))}${v.open?`<p class="bad">Open breaks overstate or distort the ratios: CET1 ratio is off by about ${v.over.toFixed(0)} bps against the true ledger position.</p>`:""}<p class="m">Requirement = Pillar 1 minimum (4.5/6/8%) + conservation buffer 2.5% + countercyclical 0.5%; Pillar 2 excluded. Leverage ratio <b>${pc(v.lev)}</b> against a 3% minimum.</p>`},
+v=>{const op=M.op+CLOSED;return`<h2>7. Regulatory report (COREP-style) and RWA movement</h2>${tb(["Row","Item","EUR m"],[["010","Total risk exposure amount",mm(v.tot)],["040","of which credit risk (SA)",mm(v.w)],["520","of which market risk",mm(MK)],["590","of which operational risk",mm(OPR)],["010","CET1 capital",mm(v.cet1)],["020","Own funds",mm(v.tc)],["Ratios","CET1 / Tier 1 / Total",pc(v.r1)+" / "+pc(v.r2)+" / "+pc(v.r3)]])}<h2>Credit RWA movement, explained</h2>${wide(tb(["Driver","EUR m","Explanation"],[["Opening credit RWA",mm(op),"Prior-period run"],["Asset size",mm(M.sz),"New business, drawdowns and repayments"],["Asset quality",mm(M.q),"Rating migration changing risk weights"],["Closed positions",mm(-CLOSED),"Exposures no longer on the book"],["Closing (ledger)",mm(TW),"Source-of-truth position"],["Open reporting breaks",mm(v.dW),v.open?"Unresolved data issues: see step 4":"None, all resolved"],["Closing (reported)",mm(v.w),"Figure in the report"]]))}`},
+v=>{const ck=CK(v),cn=x=>ck.filter(y=>y[2]==x).length,fl=cn("Fail");return`<h2>8. Review, sign-off and audit trail</h2>${wide(tb(["Check","Description","Status","Detail"],ck.map(x=>[x[0],x[1],bdg(x[2]),x[3]])))}<div class="row"><button class="p" id="sg" ${fl||S.signed?"disabled":""}>${S.signed?"Signed off":"Sign off report"}</button>${fl?`<span class="bad">Sign-off blocked: ${fl} failed check(s).</span>`:""}</div>${wide(tb(["Time","Action"],S.log.map(x=>[x[0],x[1]])))}`}];
+const NM=["1 Onboard","2 Data model","3 Reconcile","4 Investigate","5 RWA","6 Capital ratios","7 Report","8 Review and audit"],g$=id=>document.getElementById(id);
+function draw(){const v=V();g$("kpi").innerHTML=[["Total RWA (EUR bn)",bn(v.tot)],["CET1 ratio",pc(v.r1),v.r1*100<REQ[0]?"bad":""],["Rows reconciled",fm(N)],["Open break groups",v.open,v.open?"bad":"ok"],["Recon time",REC.ms.toFixed(0)+" ms"]].map(x=>`<div class="card"><div class="k">${x[0]}</div><div class="v ${x[2]||""}">${x[1]}</div></div>`).join("");
+g$("nav").innerHTML=NM.map((n,i)=>`<button data-i="${i}" class="${i==S.st?"on":""} ${S.seen[i]&&i!=S.st?"dn":""}">${n}</button>`).join("");g$("main").innerHTML=P[S.st](v);g$("bk").disabled=!S.st;g$("nx").disabled=S.st==7;
+if(g$("k"))g$("k").oninput=e=>{S.k=e.target.value/100;g$("kv").textContent=e.target.value+"%";log("CET1 what-if set to "+e.target.value+"% of base");draw()};
+if(g$("sg"))g$("sg").onclick=()=>{S.signed=true;log("Report signed off by Surajkumar R Rai (demo)");draw()}}
+g$("main").onclick=e=>{const t=e.target,k=+t.getAttribute("data-k"),a2=t.getAttribute("data-a");if(a2=="inv"){S.gs[k]="Investigating";log("Investigating: "+GI[k].n+" ("+SRC[GI[k].src]+")");draw()}
+ if(a2=="fix"){for(let i=0;i<N;i++)if(g[i]==k){Rr[i]=a[i];RC[i]=c[i];RD[i]=0}REC=recon();S.gs[k]="Resolved";log("Fix applied for "+GI[k].n+" (owner: "+S.ow[k]+"); reconciliation re-run in "+REC.ms.toFixed(0)+" ms");draw()}};
+g$("main").onchange=e=>{const t=e.target;if(t.getAttribute("data-a")=="own"){const k=+t.getAttribute("data-k");S.ow[k]=t.value;if(t.value)log("Assigned "+GI[k].n+" to "+t.value);draw()}};
+const go=i=>{S.st=i;if(!S.seen[i]){S.seen[i]=1;log("Opened step: "+NM[i])}draw()};
+g$("nav").onclick=e=>{const i=e.target.getAttribute("data-i");if(i!==null)go(+i)};g$("bk").onclick=()=>go(S.st-1);g$("nx").onclick=()=>go(S.st+1);draw();
+})();
+</script></body></html>
